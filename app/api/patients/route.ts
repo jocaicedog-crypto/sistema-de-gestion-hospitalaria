@@ -1,0 +1,56 @@
+import { type NextRequest, NextResponse } from "next/server"
+import mysql from "mysql2/promise"
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || "localhost",
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASSWORD || "",
+  database: process.env.DB_NAME || "sistema_de_gestion_hospitalaria",
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+})
+
+export async function GET(request: NextRequest) {
+  try {
+    const connection = await pool.getConnection()
+    const [rows] = await connection.query("SELECT * FROM pacientes ORDER BY apellidos, nombres")
+    connection.release()
+    return NextResponse.json(rows)
+  } catch (error) {
+    console.error("Database error:", error)
+    return NextResponse.json({ error: "Error fetching patients" }, { status: 500 })
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const data = await request.json()
+    const connection = await pool.getConnection()
+
+    const query = `
+      INSERT INTO pacientes 
+      (documento_tipo, documento_numero, nombres, apellidos, fecha_nacimiento, sexo, direccion, telefono, correo, eps_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `
+
+    await connection.query(query, [
+      data.documento_tipo,
+      data.documento_numero,
+      data.nombres,
+      data.apellidos,
+      data.fecha_nacimiento,
+      data.sexo,
+      data.direccion,
+      data.telefono,
+      data.correo,
+      data.eps_id,
+    ])
+
+    connection.release()
+    return NextResponse.json({ success: true }, { status: 201 })
+  } catch (error) {
+    console.error("Database error:", error)
+    return NextResponse.json({ error: "Error creating patient" }, { status: 500 })
+  }
+}
